@@ -1,0 +1,7 @@
+#   ambiente virtual
+.venv/*
+
+#   subpastas com videos, audios e transcrições
+trabalho/video/*
+trabalho/audio/*
+trabalho/texto/*

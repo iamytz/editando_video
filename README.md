@@ -6,16 +6,16 @@ Projeto em desenvolvimento para transformar vídeos longos em clipes curtos, ide
 
 ## Progresso
 
-**Pipeline planejado: 30%**
+**Pipeline planejado: 40%**
 
-`███░░░░░░░` 3 de 10 etapas do plano concluídas
+`████░░░░░░` 4 de 10 etapas do plano concluídas
 
 | Etapa | Status |
 |---|---|
 | Download do vídeo e extração do áudio | ✅ Implementado |
 | Transcrição com timestamps por palavra | ✅ Implementado |
 | Análise de sinais de áudio, fala e cenas | ✅ Implementado |
-| Geração de janelas candidatas para cortes | ⬜ Planejado |
+| Geração e classificação de janelas candidatas | ✅ Implementado |
 | Avaliação de trechos com LLM local | ⬜ Planejado |
 | Análise visual das melhores candidatas | ⬜ Planejado |
 | Ajuste automático dos limites dos cortes | ⬜ Planejado |
@@ -32,6 +32,7 @@ Ao executar `main.py`, o programa roda sequencialmente:
 1. **Download e áudio:** solicita um link, baixa o vídeo e extrai sua faixa de áudio.
 2. **Transcrição:** usa `faster-whisper` para produzir segmentos e timestamps por palavra.
 3. **Análise de sinais:** calcula indicadores de energia, explosões de volume, ritmo e densidade da fala e cortes de cena. Combina os indicadores disponíveis e salva os picos candidatos para inspeção.
+4. **Janelas candidatas:** cria janelas centradas nos picos, classifica-as pela média dos sinais e pela nota do pico, e inclui a transcrição correspondente. Se houver menos de 20 picos, complementa a seleção com os melhores pontos ainda não cobertos do sinal geral.
 
 As etapas de transcrição e análise salvam resultados em JSON, que podem ser reutilizados para evitar trabalho repetido.
 
@@ -80,6 +81,13 @@ Os scripts também podem ser chamados separadamente a partir da raiz do projeto:
 python .\trabalho\download_video.py
 python .\trabalho\trasncrever_audio.py
 python .\trabalho\sinais_baratos.py
+python .\trabalho\janelas_candidatas.py
+```
+
+Por padrão, a etapa 5 gera 30 janelas de 60 segundos (ajustadas às bordas do vídeo) em `trabalho/cenas/janelas_candidatas.json`. A duração pode ser configurada entre 30 e 90 segundos, e a quantidade entre 20 e 40:
+
+```powershell
+python .\trabalho\janelas_candidatas.py --duracao 45 --limite 25
 ```
 
 Opções úteis da transcrição:
@@ -109,19 +117,20 @@ Consulte `--help` nos scripts de transcrição e análise para ver as opções d
 │   ├── download_video.py     # Download do vídeo e extração do áudio
 │   ├── trasncrever_audio.py  # Transcrição com timestamps por palavra
 │   ├── sinais_baratos.py     # Análise de áudio, fala e cenas
+│   ├── janelas_candidatas.py # Geração das janelas para avaliação
 │   ├── video/                # Vídeo de trabalho (gerado)
 │   ├── audio/                # Áudio extraído (gerado)
 │   ├── texto/                # Transcrição JSON (gerada)
-│   └── sinais/               # Sinais, picos e cache de cenas (gerados)
+│   ├── sinais/               # Sinais, picos e cache de cenas (gerados)
+│   └── cenas/                # Janelas candidatas geradas
 ├── ideia_principal.md        # Visão do pipeline completo
 └── main.py                   # Orquestra as etapas atuais
 ```
 
-Os diretórios `entrada/` e `saida/` já existem, mas o fluxo atual ainda não os utiliza. Os artefatos intermediários são escritos em `trabalho/`.
+Os diretórios `entrada/` e `saida/` já existem, mas o fluxo atual ainda não os utiliza. Os artefatos intermediários são escritos em `trabalho/`; as janelas candidatas ficam em `trabalho/cenas/`.
 
 ## Próximas funcionalidades
 
-- Criar janelas candidatas de 30 a 90 segundos a partir dos picos detectados.
 - Classificar os trechos pela força do gancho, emoção, surpresa e clareza usando uma LLM local via Ollama.
 - Analisar alguns frames dos melhores trechos com um modelo de visão.
 - Refinar início e fim dos cortes usando os timestamps da transcrição.

@@ -10,6 +10,7 @@ def main() -> int:
         pasta_base / "trabalho" / "trasncrever_audio.py",
         pasta_base / "trabalho" / "sinais_baratos.py",
         pasta_base / "trabalho" / "janelas_candidatas.py",
+        pasta_base / "trabalho" / "avaliar_janelas.py",
     )
 
     for script in scripts:

@@ -6,9 +6,9 @@ Projeto em desenvolvimento para transformar vídeos longos em clipes curtos, ide
 
 ## Progresso
 
-**Pipeline planejado: 40%**
+**Pipeline planejado: 50%**
 
-`████░░░░░░` 4 de 10 etapas do plano concluídas
+`█████░░░░░` 5 de 10 etapas do plano concluídas
 
 | Etapa | Status |
 |---|---|
@@ -16,7 +16,7 @@ Projeto em desenvolvimento para transformar vídeos longos em clipes curtos, ide
 | Transcrição com timestamps por palavra | ✅ Implementado |
 | Análise de sinais de áudio, fala e cenas | ✅ Implementado |
 | Geração e classificação de janelas candidatas | ✅ Implementado |
-| Avaliação de trechos com LLM local | ⬜ Planejado |
+| Avaliação de trechos com LLM local | ✅ Implementado |
 | Análise visual das melhores candidatas | ⬜ Planejado |
 | Ajuste automático dos limites dos cortes | ⬜ Planejado |
 | Edição vertical com legendas e normalização | ⬜ Planejado |
@@ -33,6 +33,7 @@ Ao executar `main.py`, o programa roda sequencialmente:
 2. **Transcrição:** usa `faster-whisper` para produzir segmentos e timestamps por palavra.
 3. **Análise de sinais:** calcula indicadores de energia, explosões de volume, ritmo e densidade da fala e cortes de cena. Combina os indicadores disponíveis e salva os picos candidatos para inspeção.
 4. **Janelas candidatas:** cria janelas centradas nos picos, classifica-as pela média dos sinais e pela nota do pico, e inclui a transcrição correspondente. Se houver menos de 20 picos, complementa a seleção com os melhores pontos ainda não cobertos do sinal geral.
+5. **Avaliação com LLM:** envia cada transcrição ao Ollama local e acrescenta ao JSON notas de gancho, surpresa/choque, emoção e clareza fora de contexto, além de um título curto.
 
 As etapas de transcrição e análise salvam resultados em JSON, que podem ser reutilizados para evitar trabalho repetido.
 
@@ -45,13 +46,13 @@ As etapas de transcrição e análise salvam resultados em JSON, que podem ser r
 - **NumPy** para cálculos de sinais
 - **PySceneDetect** para detectar mudanças de cena
 - **imageio-ffmpeg** para disponibilizar FFmpeg ao processo de download
-
-O uso de Ollama e modelos de linguagem ou visão faz parte da proposta futura; ainda não é necessário para executar o pipeline atual.
+- **Ollama** para avaliar localmente as transcrições com uma LLM
 
 ## Requisitos
 
 - Python 3.11 ou superior
 - FFmpeg instalado e disponível no `PATH`
+- Ollama instalado e em execução para a etapa de avaliação com LLM
 - Conexão com a internet para baixar um vídeo e, na primeira transcrição, obter o modelo do Whisper
 
 Instale as dependências em um ambiente virtual:
@@ -62,6 +63,14 @@ py -3.11 -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install yt-dlp imageio-ffmpeg faster-whisper numpy "scenedetect[opencv]"
 ```
+
+Baixe o modelo padrão de avaliação uma vez, com o Ollama em execução:
+
+```powershell
+ollama pull qwen3:8b
+```
+
+O `qwen3:8b` da biblioteca oficial tem 8,19 bilhões de parâmetros e quantização Q4_K_M (cerca de 5,2 GB). Para usar outro modelo instalado, passe seu nome com `--modelo`.
 
 ## Como executar
 
@@ -82,12 +91,20 @@ python .\trabalho\download_video.py
 python .\trabalho\trasncrever_audio.py
 python .\trabalho\sinais_baratos.py
 python .\trabalho\janelas_candidatas.py
+python .\trabalho\avaliar_janelas.py
 ```
 
 Por padrão, a etapa 5 gera 30 janelas de 60 segundos (ajustadas às bordas do vídeo) em `trabalho/cenas/janelas_candidatas.json`. A duração pode ser configurada entre 30 e 90 segundos, e a quantidade entre 20 e 40:
 
 ```powershell
 python .\trabalho\janelas_candidatas.py --duracao 45 --limite 25
+```
+
+A etapa 6 avalia as janelas sequencialmente e grava `avaliacao_llm` em cada candidata no mesmo JSON. Ela também roda automaticamente por `main.py` e requer o serviço Ollama disponível em `http://localhost:11434`. Para escolher outro modelo ou endereço:
+
+```powershell
+python .\trabalho\avaliar_janelas.py --modelo llama3.1:8b
+python .\trabalho\avaliar_janelas.py --ollama http://localhost:11434 --timeout 600
 ```
 
 Opções úteis da transcrição:
@@ -118,6 +135,7 @@ Consulte `--help` nos scripts de transcrição e análise para ver as opções d
 │   ├── trasncrever_audio.py  # Transcrição com timestamps por palavra
 │   ├── sinais_baratos.py     # Análise de áudio, fala e cenas
 │   ├── janelas_candidatas.py # Geração das janelas para avaliação
+│   ├── avaliar_janelas.py    # Pontuação das transcrições via Ollama
 │   ├── video/                # Vídeo de trabalho (gerado)
 │   ├── audio/                # Áudio extraído (gerado)
 │   ├── texto/                # Transcrição JSON (gerada)
@@ -131,7 +149,6 @@ Os diretórios `entrada/` e `saida/` já existem, mas o fluxo atual ainda não o
 
 ## Próximas funcionalidades
 
-- Classificar os trechos pela força do gancho, emoção, surpresa e clareza usando uma LLM local via Ollama.
 - Analisar alguns frames dos melhores trechos com um modelo de visão.
 - Refinar início e fim dos cortes usando os timestamps da transcrição.
 - Exportar clipes verticais em 9:16, com áudio normalizado e legendas.

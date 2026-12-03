@@ -8,3 +8,7 @@ trabalho/texto/*
 trabalho/sinais/*
 trabalho/cenas/*
 ideia_principal.md
+
+#   Cache do python
+__pycache__/*
+/__pycache__/*

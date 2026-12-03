@@ -97,6 +97,56 @@ class AvaliarJanelasTests(unittest.TestCase):
         self.assertEqual(resultado["candidatas"][0]["avaliacao_llm"], esperado)
         self.assertEqual(resultado["candidatas"][1]["avaliacao_llm"], esperado)
 
+    def test_main_ignora_transcricao_vazia_e_continua_avaliando(self):
+        avaliacao = {
+            "gancho": 8,
+            "surpresa_choque": 7,
+            "emocao": 6,
+            "clareza_fora_contexto": 9,
+            "titulo": "A surpresa no final",
+        }
+        with tempfile.TemporaryDirectory() as diretorio:
+            caminho = Path(diretorio) / "janelas.json"
+            caminho.write_text(
+                json.dumps(
+                    {
+                        "candidatas": [
+                            {"id": "candidata_001", "transcricao": "Primeiro trecho"},
+                            {"id": "candidata_002", "transcricao": "  "},
+                            {"id": "candidata_003", "transcricao": "Terceiro trecho"},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            argumentos = ["avaliar_janelas.py", "--arquivo", str(caminho)]
+            with (
+                patch.object(sys, "argv", argumentos),
+                patch(
+                    "trabalho.avaliar_janelas.pontuar_transcricao",
+                    return_value=avaliacao,
+                ) as pontuar,
+                patch("sys.stdout", new_callable=StringIO),
+                patch("sys.stderr", new_callable=StringIO),
+            ):
+                self.assertEqual(main(), 0)
+
+            resultado = json.loads(caminho.read_text(encoding="utf-8"))
+
+        self.assertEqual(pontuar.call_count, 2)
+        self.assertEqual(
+            resultado["candidatas"][1]["avaliacao_llm"],
+            {
+                "status": "ignorada",
+                "motivo": "janela sem transcrição",
+                "modelo": "qwen3:8b",
+            },
+        )
+        self.assertEqual(
+            resultado["candidatas"][2]["avaliacao_llm"],
+            {**avaliacao, "modelo": "qwen3:8b"},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -12,3 +12,5 @@ ideia_principal.md
 #   Cache do python
 __pycache__/*
 /__pycache__/*
+trabalho/__pycache__
+tests/__pycache__

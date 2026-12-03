@@ -100,7 +100,7 @@ Por padrão, a etapa 5 gera 30 janelas de 60 segundos (ajustadas às bordas do v
 python .\trabalho\janelas_candidatas.py --duracao 45 --limite 25
 ```
 
-A etapa 6 avalia as janelas sequencialmente e grava `avaliacao_llm` em cada candidata no mesmo JSON. Ela também roda automaticamente por `main.py` e requer o serviço Ollama disponível em `http://localhost:11434`. Para escolher outro modelo ou endereço:
+A etapa 6 avalia as janelas sequencialmente e grava `avaliacao_llm` em cada candidata no mesmo JSON. Janelas sem transcrição são marcadas como ignoradas e não interrompem as demais avaliações. Ela também roda automaticamente por `main.py` e requer o serviço Ollama disponível em `http://localhost:11434`. Para escolher outro modelo ou endereço:
 
 ```powershell
 python .\trabalho\avaliar_janelas.py --modelo llama3.1:8b
@@ -166,3 +166,7 @@ Os diretórios `entrada/` e `saida/` já existem, mas o fluxo atual ainda não o
 ## Referência
 
 O plano detalhado das etapas e decisões técnicas está em [`ideia_principal.md`](./ideia_principal.md).
+
+
+## Modelo utilizado
+qwen3:8b    500a1f067a9f    5.2 GB 

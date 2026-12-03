@@ -177,6 +177,20 @@ def main() -> int:
                 f"Avaliando {identificador} ({indice}/{len(candidatas)})...",
                 flush=True,
             )
+            if not transcricao.strip():
+                print(
+                    f"Aviso: {identificador} sem transcrição; avaliação ignorada.",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                candidata["avaliacao_llm"] = {
+                    "status": "ignorada",
+                    "motivo": "janela sem transcrição",
+                    "modelo": args.modelo,
+                }
+                salvar_json_atomico(dados, args.arquivo)
+                continue
+
             candidata["avaliacao_llm"] = {
                 **pontuar_transcricao(
                     transcricao, args.modelo, args.ollama, args.timeout

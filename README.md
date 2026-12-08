@@ -6,9 +6,9 @@ Projeto em desenvolvimento para transformar vídeos longos em clipes curtos, ide
 
 ## Progresso
 
-**Pipeline planejado: 60%**
+**Pipeline planejado: 70%**
 
-`██████░░░░` 6 de 10 etapas do plano concluídas
+`███████░░░` 7 de 10 etapas do plano concluídas
 
 | Etapa | Status |
 |---|---|
@@ -18,7 +18,7 @@ Projeto em desenvolvimento para transformar vídeos longos em clipes curtos, ide
 | Geração e classificação de janelas candidatas | ✅ Implementado |
 | Avaliação de trechos com LLM local | ✅ Implementado |
 | Análise visual das melhores candidatas | ✅ Implementado |
-| Ajuste automático dos limites dos cortes | ⬜ Planejado |
+| Ajuste automático dos limites dos cortes | ✅ Implementado |
 | Edição vertical com legendas e normalização | ⬜ Planejado |
 | Processamento em lote com retomada de tarefas | ⬜ Planejado |
 | Relatório dos clipes e respectivas pontuações | ⬜ Planejado |
@@ -35,6 +35,7 @@ Ao executar `main.py`, o programa roda sequencialmente:
 4. **Janelas candidatas:** cria janelas centradas nos picos, classifica-as pela média dos sinais e pela nota do pico, e inclui a transcrição correspondente. Se houver menos de 20 picos, complementa a seleção com os melhores pontos ainda não cobertos do sinal geral.
 5. **Avaliação com LLM:** envia cada transcrição ao Ollama local e acrescenta ao JSON notas de gancho, surpresa/choque, emoção e clareza fora de contexto, além de um título curto.
 6. **Avaliação visual:** seleciona as dez melhores avaliações textuais, extrai cinco frames de cada janela e pede a um modelo multimodal do Ollama notas de expressão, ação, impacto visual e adequação ao formato vertical.
+7. **Ajuste dos limites:** move início e fim das finalistas para fronteiras de frase usando os timestamps por palavra e adiciona 0,3 segundo de folga.
 
 As etapas de transcrição e análise salvam resultados em JSON, que podem ser reutilizados para evitar trabalho repetido.
 
@@ -98,6 +99,7 @@ python .\trabalho\sinais_baratos.py
 python .\trabalho\janelas_candidatas.py
 python .\trabalho\avaliar_janelas.py
 python .\trabalho\avaliar_visual.py
+python .\trabalho\ajustar_cortes.py
 ```
 
 Por padrão, a etapa 5 gera 30 janelas de 60 segundos (ajustadas às bordas do vídeo) em `trabalho/cenas/janelas_candidatas.json`. A duração pode ser configurada entre 30 e 90 segundos, e a quantidade entre 20 e 40:
@@ -119,6 +121,14 @@ O passo 7 seleciona até dez candidatas com as maiores médias nas quatro notas 
 python .\trabalho\avaliar_visual.py --modelo llava:7b --frames 4
 python .\trabalho\avaliar_visual.py --contexto 12288
 python .\trabalho\avaliar_visual.py --video "C:\caminho\video.mp4" --timeout 600
+```
+
+O passo 8 ajusta automaticamente início e fim das finalistas para as fronteiras completas de frase mais próximas, usando a transcrição por palavra e uma folga padrão de 0,3 segundo:
+
+```powershell
+python .\trabalho\ajustar_cortes.py
+python .\trabalho\ajustar_cortes.py --folga 0.5
+python .\trabalho\ajustar_cortes.py --todos
 ```
 
 Opções úteis da transcrição:
@@ -151,6 +161,7 @@ Consulte `--help` nos scripts de transcrição e análise para ver as opções d
 │   ├── janelas_candidatas.py # Geração das janelas para avaliação
 │   ├── avaliar_janelas.py    # Pontuação das transcrições via Ollama
 │   ├── avaliar_visual.py     # Análise de frames das finalistas via Ollama
+│   ├── ajustar_cortes.py     # Ajuste dos limites nas fronteiras de frase
 │   ├── video/                # Vídeo de trabalho (gerado)
 │   ├── audio/                # Áudio extraído (gerado)
 │   ├── texto/                # Transcrição JSON (gerada)
@@ -164,7 +175,6 @@ Os diretórios `entrada/` e `saida/` já existem, mas o fluxo atual ainda não o
 
 ## Próximas funcionalidades
 
-- Refinar início e fim dos cortes usando os timestamps da transcrição.
 - Exportar clipes verticais em 9:16, com áudio normalizado e legendas.
 - Processar vários vídeos, retomando automaticamente tarefas já concluídas.
 - Gerar um relatório com timestamps, notas e justificativas dos trechos selecionados.

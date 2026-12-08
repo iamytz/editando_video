@@ -2,13 +2,13 @@
 
 Projeto em desenvolvimento para transformar vídeos longos em clipes curtos, identificando trechos promissores por meio de transcrição e análise de áudio e cenas. A proposta é automatizar o trabalho pesado e deixar a seleção final mais rápida e consistente.
 
-> **Status:** pipeline inicial funcional. O projeto já baixa um vídeo, extrai o áudio, gera uma transcrição com timestamps por palavra e calcula sinais para localizar momentos de interesse.
+> **Status:** pipeline inicial funcional. O projeto já baixa um vídeo, extrai o áudio, gera uma transcrição com timestamps por palavra, calcula sinais para localizar momentos de interesse e avalia visualmente as melhores janelas.
 
 ## Progresso
 
-**Pipeline planejado: 50%**
+**Pipeline planejado: 60%**
 
-`█████░░░░░` 5 de 10 etapas do plano concluídas
+`██████░░░░` 6 de 10 etapas do plano concluídas
 
 | Etapa | Status |
 |---|---|
@@ -17,7 +17,7 @@ Projeto em desenvolvimento para transformar vídeos longos em clipes curtos, ide
 | Análise de sinais de áudio, fala e cenas | ✅ Implementado |
 | Geração e classificação de janelas candidatas | ✅ Implementado |
 | Avaliação de trechos com LLM local | ✅ Implementado |
-| Análise visual das melhores candidatas | ⬜ Planejado |
+| Análise visual das melhores candidatas | ✅ Implementado |
 | Ajuste automático dos limites dos cortes | ⬜ Planejado |
 | Edição vertical com legendas e normalização | ⬜ Planejado |
 | Processamento em lote com retomada de tarefas | ⬜ Planejado |
@@ -34,6 +34,7 @@ Ao executar `main.py`, o programa roda sequencialmente:
 3. **Análise de sinais:** calcula indicadores de energia, explosões de volume, ritmo e densidade da fala e cortes de cena. Combina os indicadores disponíveis e salva os picos candidatos para inspeção.
 4. **Janelas candidatas:** cria janelas centradas nos picos, classifica-as pela média dos sinais e pela nota do pico, e inclui a transcrição correspondente. Se houver menos de 20 picos, complementa a seleção com os melhores pontos ainda não cobertos do sinal geral.
 5. **Avaliação com LLM:** envia cada transcrição ao Ollama local e acrescenta ao JSON notas de gancho, surpresa/choque, emoção e clareza fora de contexto, além de um título curto.
+6. **Avaliação visual:** seleciona as dez melhores avaliações textuais, extrai cinco frames de cada janela e pede a um modelo multimodal do Ollama notas de expressão, ação, impacto visual e adequação ao formato vertical.
 
 As etapas de transcrição e análise salvam resultados em JSON, que podem ser reutilizados para evitar trabalho repetido.
 
@@ -64,13 +65,17 @@ python -m pip install --upgrade pip
 python -m pip install yt-dlp imageio-ffmpeg faster-whisper numpy "scenedetect[opencv]"
 ```
 
-Baixe o modelo padrão de avaliação uma vez, com o Ollama em execução:
+Com o Ollama em execução, baixe os dois modelos necessários para as etapas de avaliação:
 
 ```powershell
 ollama pull qwen3:8b
+ollama pull qwen2.5vl:7b
 ```
 
-O `qwen3:8b` da biblioteca oficial tem 8,19 bilhões de parâmetros e quantização Q4_K_M (cerca de 5,2 GB). Para usar outro modelo instalado, passe seu nome com `--modelo`.
+- `qwen3:8b`: avaliação textual das janelas candidatas. O modelo da biblioteca oficial tem quantização Q4_K_M e ocupa cerca de 5,2 GB.
+- `qwen2.5vl:7b`: avaliação visual dos frames das janelas finalistas.
+
+Confira se ambos foram instalados com `ollama list`. Para usar outro modelo já instalado, passe seu nome com `--modelo` no script correspondente.
 
 ## Como executar
 
@@ -92,6 +97,7 @@ python .\trabalho\trasncrever_audio.py
 python .\trabalho\sinais_baratos.py
 python .\trabalho\janelas_candidatas.py
 python .\trabalho\avaliar_janelas.py
+python .\trabalho\avaliar_visual.py
 ```
 
 Por padrão, a etapa 5 gera 30 janelas de 60 segundos (ajustadas às bordas do vídeo) em `trabalho/cenas/janelas_candidatas.json`. A duração pode ser configurada entre 30 e 90 segundos, e a quantidade entre 20 e 40:
@@ -105,6 +111,14 @@ A etapa 6 avalia as janelas sequencialmente e grava `avaliacao_llm` em cada cand
 ```powershell
 python .\trabalho\avaliar_janelas.py --modelo llama3.1:8b
 python .\trabalho\avaliar_janelas.py --ollama http://localhost:11434 --timeout 600
+```
+
+O passo 7 seleciona até dez candidatas com as maiores médias nas quatro notas textuais, extrai cinco frames igualmente espaçados e salva `avaliacao_visual` nas finalistas em `janelas_candidatas.json`. As notas visuais cobrem expressão forte, ação, cena chamativa e enquadramento vertical. O contexto do Ollama é configurado em 8192 tokens para comportar as imagens; reduza a quantidade de frames se a memória ficar limitada. Os frames ficam em `trabalho/cenas/frames_visuais/` (já ignorado pelo Git). Para escolher outro modelo, ajustar o contexto ou usar quatro/seis frames:
+
+```powershell
+python .\trabalho\avaliar_visual.py --modelo llava:7b --frames 4
+python .\trabalho\avaliar_visual.py --contexto 12288
+python .\trabalho\avaliar_visual.py --video "C:\caminho\video.mp4" --timeout 600
 ```
 
 Opções úteis da transcrição:
@@ -136,6 +150,7 @@ Consulte `--help` nos scripts de transcrição e análise para ver as opções d
 │   ├── sinais_baratos.py     # Análise de áudio, fala e cenas
 │   ├── janelas_candidatas.py # Geração das janelas para avaliação
 │   ├── avaliar_janelas.py    # Pontuação das transcrições via Ollama
+│   ├── avaliar_visual.py     # Análise de frames das finalistas via Ollama
 │   ├── video/                # Vídeo de trabalho (gerado)
 │   ├── audio/                # Áudio extraído (gerado)
 │   ├── texto/                # Transcrição JSON (gerada)
@@ -149,7 +164,6 @@ Os diretórios `entrada/` e `saida/` já existem, mas o fluxo atual ainda não o
 
 ## Próximas funcionalidades
 
-- Analisar alguns frames dos melhores trechos com um modelo de visão.
 - Refinar início e fim dos cortes usando os timestamps da transcrição.
 - Exportar clipes verticais em 9:16, com áudio normalizado e legendas.
 - Processar vários vídeos, retomando automaticamente tarefas já concluídas.
